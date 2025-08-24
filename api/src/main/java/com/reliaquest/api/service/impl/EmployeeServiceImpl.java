@@ -17,6 +17,11 @@ import org.springframework.web.client.HttpClientErrorException;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Implementation of the EmployeeService interface that provides operations for managing employees.
+ * This service interacts with the MockEmployeeServiceClient to perform CRUD operations on employee data.
+ * It also implements caching for frequently accessed data to improve performance.
+ */
 @Slf4j
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
@@ -24,6 +29,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Autowired
     private MockEmployeeServiceClient employeeServiceClient;
 
+    /**
+     * Retrieves all employees from the system.
+     * Results are cached to improve performance on subsequent calls.
+     *
+     * @return A list of all employees in the system
+     * @throws ServiceException if no employees are found
+     */
     @Cacheable("employees")
     @Override
     public List<Employee> getAllEmployees() {
@@ -37,6 +49,13 @@ public class EmployeeServiceImpl implements EmployeeService {
         return employees;
     }
 
+    /**
+     * Searches for employees whose names contain the specified search string.
+     * The search is case-sensitive and special characters in the search string are removed.
+     *
+     * @param searchString The string to search for in employee names
+     * @return A list of employees whose names contain the search string
+     */
     @Override
     public List<Employee> getEmployeesByNameSearch(String searchString) {
         log.info("Fetching all the employees");
@@ -51,6 +70,13 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .toList();
     }
 
+    /**
+     * Retrieves an employee by their unique identifier.
+     *
+     * @param id The unique identifier of the employee to retrieve
+     * @return The employee with the specified ID
+     * @throws DataValidationException if the ID is null, empty, or invalid
+     */
     @Override
     public Employee getEmployeeById(String id) {
         log.debug("Fetching employee by id: {}", id);
@@ -66,6 +92,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
     }
 
+    /**
+     * Retrieves the highest salary among all employees.
+     * Results are cached to improve performance on subsequent calls.
+     *
+     * @return The highest salary value, or 0 if no employees exist
+     */
     @Cacheable("highestSalary")
     @Override
     public Integer getHighestSalaryOfEmployees() {
@@ -78,6 +110,12 @@ public class EmployeeServiceImpl implements EmployeeService {
                 .orElse(0);
     }
 
+    /**
+     * Retrieves the names of the top ten highest earning employees, sorted by salary in descending order.
+     * Results are cached to improve performance on subsequent calls.
+     *
+     * @return A list containing the names of the top ten highest earning employees
+     */
     @Cacheable("topTen")
     @Override
     public List<String> getTopTenHighestEarningEmployeeNames() {
@@ -87,6 +125,14 @@ public class EmployeeServiceImpl implements EmployeeService {
         return employees.stream().limit(10).map(Employee::getName).toList();
     }
 
+    /**
+     * Creates a new employee in the system.
+     * This method evicts all cached data to ensure consistency.
+     *
+     * @param employee The employee data to create
+     * @return The newly created employee with a generated ID
+     * @throws DataValidationException if the employee data is invalid
+     */
     @CacheEvict(cacheNames = {"employees", "highestSalary", "topTen"},
             allEntries = true)
     @Override
@@ -109,12 +155,18 @@ public class EmployeeServiceImpl implements EmployeeService {
         Employee newEmployee = employeeServiceClient.createEmployee(employee);
         log.info("Successfully created employee with id: {}", newEmployee.getId());
 
-        // evict the cache
-
-
         return newEmployee;
     }
 
+    /**
+     * Deletes an employee by their name.
+     * This method evicts all cached data to ensure consistency.
+     * Special characters in the name are removed before processing.
+     *
+     * @param name The name of the employee to delete
+     * @return true if the employee was successfully deleted, false otherwise
+     * @throws DataValidationException if the name is null or empty
+     */
     @CacheEvict(cacheNames = {"employees", "highestSalary", "topTen"},
             allEntries = true)
     @Override
@@ -140,6 +192,12 @@ public class EmployeeServiceImpl implements EmployeeService {
         return deleted;
     }
 
+    /**
+     * Validates the employee data to ensure all required fields are present and valid.
+     *
+     * @param employee The employee data to validate
+     * @throws DataValidationException if any validation errors are found
+     */
     private void validateEmployee(BaseEmployee employee) {
 
         StringBuilder errorMessage = new StringBuilder();
